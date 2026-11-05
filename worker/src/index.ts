@@ -46,6 +46,24 @@ async function main(): Promise<void> {
 
   for (const pool of pools.docs) {
     const season = pool.data().season as number;
+
+    // Copy each member's login email into pools/{id}/memberContacts/{uid} (commissioner-readable
+    // only), so the app can show who still needs to make picks. Only missing ones are fetched.
+    try {
+      const memberUids = (pool.data().memberUids as string[] | undefined) ?? [];
+      const have = new Set((await pool.ref.collection("memberContacts").select().get()).docs.map((x) => x.id));
+      const need = memberUids.filter((u) => !have.has(u));
+      for (let i = 0; i < need.length; i += 100) {
+        const found = await admin.auth().getUsers(need.slice(i, i + 100).map((uid) => ({ uid })));
+        for (const u of found.users) {
+          if (u.email) await pool.ref.collection("memberContacts").doc(u.uid).set({ email: u.email });
+        }
+      }
+    } catch (err) {
+      failures++;
+      console.error(`Pool ${pool.id} contacts failed:`, err);
+    }
+
     try {
       let weeks = await pool.ref.collection("weeks").get();
 

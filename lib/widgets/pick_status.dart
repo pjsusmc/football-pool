@@ -110,34 +110,61 @@ class PickStatus extends StatelessWidget {
 
   Future<void> _showMissing(BuildContext context, String weekTitle, List<String> missing) {
     final auth = context.read<AuthService>();
+    final pools = context.read<PoolService>();
+    final lookup = Future.wait([auth.displayNames(missing), pools.fetchMemberEmails(poolId)]);
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text("Haven't picked for $weekTitle"),
         content: SizedBox(
-          width: 320,
-          child: FutureBuilder<Map<String, String>>(
-            future: auth.displayNames(missing),
+          width: 360,
+          child: FutureBuilder<List<Map<String, String>>>(
+            future: lookup,
             builder: (context, snap) {
               if (!snap.hasData) {
                 return const SizedBox(height: 60, child: Center(child: CircularProgressIndicator()));
               }
-              final names = missing.map((u) => snap.data![u] ?? 'Player').toList()
-                ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final n in names)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(children: [
-                        const Icon(Icons.person_outline, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(n)),
-                      ]),
-                    ),
-                ],
+              final names = snap.data![0];
+              final emails = snap.data![1];
+              final rows = missing.toList()
+                ..sort((a, b) => (names[a] ?? '').toLowerCase().compareTo((names[b] ?? '').toLowerCase()));
+              return SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final u in rows)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(Icons.person_outline, size: 18),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(names[u] ?? 'Player',
+                                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  SelectableText(
+                                    emails[u] ?? 'email not available yet',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: emails[u] == null ? Colors.grey : Colors.black87,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               );
             },
           ),

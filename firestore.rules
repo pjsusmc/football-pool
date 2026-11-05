@@ -82,6 +82,14 @@ service cloud.firestore {
         }
       }
 
+      // Member emails, copied from the login system by the sync worker. Only the commissioner
+      // can read them (to nudge people who haven't picked); clients can never write them.
+      match /memberContacts/{uid} {
+        allow read: if isCommissioner(poolId);
+        allow create, update: if false;
+        allow delete: if isCommissioner(poolId);
+      }
+
       match /standings/{uid} {
         allow read: if isMember(poolId);
         allow create, update: if false;

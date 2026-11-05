@@ -29,6 +29,7 @@ class PoolService {
 
     for (final uid in pool.memberUids) {
       refs.add(poolRef.collection('standings').doc(uid));
+      refs.add(poolRef.collection('memberContacts').doc(uid));
     }
 
     final weeks = await poolRef.collection('weeks').get();
@@ -48,6 +49,20 @@ class PoolService {
     await poolRef.delete();
   }
 
+  /// Emails of pool members, keyed by uid. Only the commissioner is allowed to read these
+  /// (the sync worker fills them in), so for anyone else this returns an empty map.
+  Future<Map<String, String>> fetchMemberEmails(String poolId) async {
+    try {
+      final snap = await _pools.doc(poolId).collection('memberContacts').get();
+      return {
+        for (final d in snap.docs)
+          if ((d.data()['email'] as String?)?.isNotEmpty ?? false) d.id: d.data()['email'] as String,
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// Removes a player from the pool: deletes their picks, results and standings in every week,
   /// then takes them off the member list. Commissioner only (rules enforce it).
   ///
@@ -58,6 +73,7 @@ class PoolService {
     final poolRef = _pools.doc(pool.id);
     final refs = <DocumentReference<Map<String, dynamic>>>[
       poolRef.collection('standings').doc(uid),
+      poolRef.collection('memberContacts').doc(uid),
     ];
     final weeks = await poolRef.collection('weeks').get();
     for (final week in weeks.docs) {
