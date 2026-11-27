@@ -1,0 +1,49 @@
+name: Import picks
+
+# One-off: imports worker/data/historical-picks.txt into the pool. Run by hand from the Actions tab.
+# Always do a dry run first (the default) and read the log before running it for real.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (only print what would happen, write nothing)"
+        type: boolean
+        default: true
+      overwrite:
+        description: "Replace picks that already exist for a player and week"
+        type: boolean
+        default: false
+      pool_name:
+        description: "Pool to import into"
+        type: string
+        default: "G-1 Football Pool"
+
+concurrency:
+  group: pool-sync
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install and build
+        working-directory: worker
+        run: npm ci && npm run build
+
+      - name: Import picks
+        working-directory: worker
+        run: node lib/importPicks.js
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          OVERWRITE: ${{ inputs.overwrite }}
+          POOL_NAME: ${{ inputs.pool_name }}
