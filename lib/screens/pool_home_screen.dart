@@ -7,6 +7,7 @@ import '../models/week.dart';
 import '../services/auth_service.dart';
 import '../services/pool_service.dart';
 import '../widgets/pick_status.dart';
+import '../widgets/sync_status.dart';
 import 'members_screen.dart';
 import 'standings_screen.dart';
 import 'week_picks_screen.dart';
@@ -140,6 +141,7 @@ class PoolHomeScreen extends StatelessWidget {
           final current = weeks.where((w) => w.isOpen).firstOrNull;
           return ListView(
             children: [
+              SyncStatus(poolId: poolId),
               if (current != null)
                 PickStatus(
                   poolId: poolId,

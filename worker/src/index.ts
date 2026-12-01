@@ -159,6 +159,13 @@ async function main(): Promise<void> {
       failures++;
       console.error(`Pool ${pool.id} failed:`, err);
     }
+
+    // Stamp the pool so the app can show "scores updated X minutes ago".
+    try {
+      await pool.ref.update({ lastSyncAt: admin.firestore.FieldValue.serverTimestamp() });
+    } catch (err) {
+      console.error(`Pool ${pool.id}: could not record sync time:`, err);
+    }
   }
 
   // A non-zero exit makes GitHub email you that the run failed.
